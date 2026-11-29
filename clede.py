@@ -1,18 +1,22 @@
 import sys
 
+
 class Err(Exception):
     """A user-facing error (bad input,illegal transition, etc)"""
+
 
 class Node:
     def __init__(self, k, v):
         self.k, self.v, self.l, self.r, self.h = k, v, None, None, 1
 
+
 def _h(n):
     return n.h if n else 0
 
+
 class BST:
     def __init__(self, avl=False):
-        self.root, self.avl, self.rot = None, avl, []   
+        self.root, self.avl, self.rot = None, avl, []
 
     def _node(self, k):
         n = self.root
@@ -68,9 +72,13 @@ class BST:
     def _rot(self, n, d):
         self.rot.append("%s@%s" % (d, n.k))
         if d == "R":
-            c = n.l; n.l = c.r; c.r = n
+            c = n.l
+            n.l = c.r
+            c.r = n
         else:
-            c = n.r; n.r = c.l; c.l = n
+            c = n.r
+            n.r = c.l
+            c.l = n
         n.h = 1 + max(_h(n.l), _h(n.r))
         c.h = 1 + max(_h(c.l), _h(c.r))
         return c
@@ -94,7 +102,9 @@ class BST:
 
         def walk(n):
             if n:
-                walk(n.l); out.append((n.k, n.v)); walk(n.r)
+                walk(n.l)
+                out.append((n.k, n.v))
+                walk(n.r)
         walk(self.root)
         return out
 
@@ -104,3 +114,56 @@ class BST:
                 return "."
             return n.k if not n.l and not n.r else "(%s %s %s)" % (f(n.l), n.k, f(n.r))
         return f(self.root)
+
+    class Heap:
+
+        def __init__(self, key=lambda x: x):
+            self.a, self.key = [], key
+
+        def __len__(self):
+            return len(self.a)
+
+        def peek(self):
+            return self.a[0] if self.a else None
+
+        def push(self, x):
+            self.a.append(x)
+            self._up(len(self.a) - 1)
+
+        def pop(self):
+            return self._rm(0) if self.a else None
+
+        def remove(self, x):
+            for i, y in enumerate(self.a):
+                if y == x:
+                    self._rm(i)
+                    return True
+            return False
+
+        def _rm(self, i):
+            a = self.a
+            x, last = a[i], a.pop()
+            if i < len(a):
+                a[i] = last
+                self._up(i)
+                self._down(i)
+            return x
+
+        def _up(self, i):
+            a, k = self.a, self.key
+            while i and k(a[i]) < k(a[(i - 1) // 2]):
+                p = (i - 1) // 2
+                a[i], a[p] = a[p], a[i]
+                i = p
+
+        def _down(self, i):
+            a, k, n = self.a, self.key, len(self.a)
+            while True:
+                m = i
+                for c in (2 * i + 1, 2 * i + 2):
+                    if c < n and k(a[c]) < k(a[m]):
+                        m = c
+                if m == i:
+                    return
+                a[i], a[m] = a[m], a[i]
+                i = m
