@@ -1,8 +1,10 @@
 import random
 import unittest
-from clede import BST
+from clede import BST, Heap
 
-MAP = ["ROAD A B 2", "ROAD B C 3", "ROAD A C 8", "ROAD C D 2", "ROAD B D 7"]   # reference map
+MAP = ["ROAD A B 2", "ROAD B C 3", "ROAD A C 8",
+       "ROAD C D 2", "ROAD B D 7"]   # reference map
+
 
 def balanced(n):
     if not n:
@@ -38,7 +40,7 @@ class TestBST(unittest.TestCase):
         t = BST()
         for k in ["P1", "P2", "P3", "P4"]:
             t.insert(k, 0)
-        self.assertEqual(t.rot, []) 
+        self.assertEqual(t.rot, [])
         self.assertFalse(balanced(t.root))
 
 
@@ -68,6 +70,30 @@ class TestAVL(unittest.TestCase):
             self.assertTrue(balanced(t.root))
         left = sorted(keys[200:])
         self.assertEqual([k for k, _ in t.inorder()], left)
+
+
+class TestHeap(unittest.TestCase):
+    def test_priority_and_ties(self):
+        h = Heap(lambda r: (-r[0], r[1]))
+        self.assertIsNone(h.pop())
+        self.assertIsNone(h.peek())
+        for r in [(3, 1), (5, 2), (3, 3), (5, 4), (1, 5)]:
+            h.push(r)
+        self.assertEqual([h.pop() for _ in range(5)], [
+                         (5, 2), (5, 4), (3, 1), (3, 3), (1, 5)])
+
+    def test_remove_and_stress(self):
+        rnd = random.Random(3)
+        h, vals = Heap(), list(range(100))
+        rnd.shuffle(vals)
+        for v in vals:
+            h.push(v)
+        for v in range(0, 100, 3):
+            self.assertTrue(h.remove(v))
+        self.assertFalse(h.remove(0))
+        out = [h.pop() for _ in range(len(h))]
+        self.assertEqual(out, [v for v in range(100) if v % 3])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
