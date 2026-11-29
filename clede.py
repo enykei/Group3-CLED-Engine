@@ -115,55 +115,56 @@ class BST:
             return n.k if not n.l and not n.r else "(%s %s %s)" % (f(n.l), n.k, f(n.r))
         return f(self.root)
 
-    class Heap:
 
-        def __init__(self, key=lambda x: x):
-            self.a, self.key = [], key
+class Heap:
 
-        def __len__(self):
-            return len(self.a)
+    def __init__(self, key=lambda x: x):
+        self.a, self.key = [], key
 
-        def peek(self):
-            return self.a[0] if self.a else None
+    def __len__(self):
+        return len(self.a)
 
-        def push(self, x):
-            self.a.append(x)
-            self._up(len(self.a) - 1)
+    def peek(self):
+        return self.a[0] if self.a else None
 
-        def pop(self):
-            return self._rm(0) if self.a else None
+    def push(self, x):
+        self.a.append(x)
+        self._up(len(self.a) - 1)
 
-        def remove(self, x):
-            for i, y in enumerate(self.a):
-                if y == x:
-                    self._rm(i)
-                    return True
-            return False
+    def pop(self):
+        return self._rm(0) if self.a else None
 
-        def _rm(self, i):
-            a = self.a
-            x, last = a[i], a.pop()
-            if i < len(a):
-                a[i] = last
-                self._up(i)
-                self._down(i)
-            return x
+    def remove(self, x):
+        for i, y in enumerate(self.a):
+            if y == x:
+                self._rm(i)
+                return True
+        return False
 
-        def _up(self, i):
-            a, k = self.a, self.key
-            while i and k(a[i]) < k(a[(i - 1) // 2]):
-                p = (i - 1) // 2
-                a[i], a[p] = a[p], a[i]
-                i = p
+    def _rm(self, i):
+        a = self.a
+        x, last = a[i], a.pop()
+        if i < len(a):
+            a[i] = last
+            self._up(i)
+            self._down(i)
+        return x
 
-        def _down(self, i):
-            a, k, n = self.a, self.key, len(self.a)
-            while True:
-                m = i
-                for c in (2 * i + 1, 2 * i + 2):
-                    if c < n and k(a[c]) < k(a[m]):
-                        m = c
-                if m == i:
-                    return
-                a[i], a[m] = a[m], a[i]
-                i = m
+    def _up(self, i):
+        a, k = self.a, self.key
+        while i and k(a[i]) < k(a[(i - 1) // 2]):
+            p = (i - 1) // 2
+            a[i], a[p] = a[p], a[i]
+            i = p
+
+    def _down(self, i):
+        a, k, n = self.a, self.key, len(self.a)
+        while True:
+            m = i
+            for c in (2 * i + 1, 2 * i + 2):
+                if c < n and k(a[c]) < k(a[m]):
+                    m = c
+            if m == i:
+                return
+            a[i], a[m] = a[m], a[i]
+            i = m
