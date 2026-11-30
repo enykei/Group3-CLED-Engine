@@ -1,6 +1,6 @@
 import random
 import unittest
-from clede import BST, Heap
+from clede import BST, Heap, Vehicle, VehicleList
 
 MAP = ["ROAD A B 2", "ROAD B C 3", "ROAD A C 8",
        "ROAD C D 2", "ROAD B D 7"]   # reference map
@@ -94,6 +94,23 @@ class TestHeap(unittest.TestCase):
         out = [h.pop() for _ in range(len(h))]
         self.assertEqual(out, [v for v in range(100) if v % 3])
 
+class TestVehicleList(unittest.TestCase): 
+    def test_ops(self):
+        L = VehicleList()
+        for i in ("V1", "V2", "V3"):
+            L.insert(Vehicle(i, "A", "RE"))
+        self.assertEqual([v.id for v in L], ["V1", "V2", "V3"])
+        self.assertEqual(L.find("V2").id, "V2")
+        self.assertIsNone(L.find("V9"))
+        self.assertTrue(L.update("V2", busy=True, loc="B"))
+        self.assertTrue(L.find("V2").busy and L.find("V2").loc == "B")
+        self.assertFalse(L.update("V9", busy=True))
+        self.assertTrue(L.delete("V1"))     # head
+        self.assertTrue(L.delete("V3"))     # tail
+        self.assertFalse(L.delete("V3"))
+        self.assertEqual([v.id for v in L], ["V2"])
+        self.assertTrue(L.delete("V2"))
+        self.assertEqual(list(L), [])
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
