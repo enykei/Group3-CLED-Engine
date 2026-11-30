@@ -115,6 +115,64 @@ class BST:
             return n.k if not n.l and not n.r else "(%s %s %s)" % (f(n.l), n.k, f(n.r))
         return f(self.root)
 
+class Vehicle:
+    def __init__(self, id, loc, caps):
+        self.id, self.loc, self.caps, self.busy, self.task = id, loc, caps, False, None
+
+
+class _LN:
+    def __init__(self, v):
+        self.v, self.next = v, None
+
+
+class VehicleList:
+    # Singly linked list of vehicles
+
+    def __init__(self):
+        self.head = None
+
+    def __iter__(self):
+        n = self.head
+        while n:
+            yield n.v
+            n = n.next
+
+    def insert(self, v):
+        n = _LN(v)
+        if not self.head:
+            self.head = n
+            return
+        t = self.head
+        while t.next:
+            t = t.next
+        t.next = n
+
+    def find(self, id):
+        for v in self:
+            if v.id == id:
+                return v
+        return None
+
+    # status updates (busy, loc, task)
+    def update(self, id, **fields):
+        v = self.find(id)
+        if not v:
+            return False
+        for k, x in fields.items():
+            setattr(v, k, x)
+        return True
+
+    def delete(self, id):
+        prev, n = None, self.head
+        while n and n.v.id != id:
+            prev, n = n, n.next
+        if not n:
+            return False
+        if prev:
+            prev.next = n.next
+        else:
+            self.head = n.next
+        return True
 
 class Heap:
 
