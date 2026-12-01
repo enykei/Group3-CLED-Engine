@@ -1,6 +1,6 @@
 import random
 import unittest
-from clede import BST, Heap, Vehicle, VehicleList
+from clede import BST, Heap, Vehicle, VehicleList, Queue
 
 MAP = ["ROAD A B 2", "ROAD B C 3", "ROAD A C 8",
        "ROAD C D 2", "ROAD B D 7"]   # reference map
@@ -111,6 +111,25 @@ class TestVehicleList(unittest.TestCase):
         self.assertEqual([v.id for v in L], ["V2"])
         self.assertTrue(L.delete("V2"))
         self.assertEqual(list(L), [])
+
+class TestQueue(unittest.TestCase):
+    def test_fifo_and_empty(self):
+        q = Queue()
+        self.assertIsNone(q.dequeue())
+        self.assertIsNone(q.peek())
+        for x in (1, 2, 3):
+            q.enqueue(x)
+        self.assertEqual(q.peek(), 1)
+        self.assertEqual(q.dequeue(), 1)
+        self.assertTrue(q.remove(2))    # cancellation from the middle
+        self.assertFalse(q.remove(2))
+        q.enqueue(4)
+        self.assertEqual([q.dequeue(), q.dequeue(), q.dequeue()], [3, 4, None])
+        q.enqueue(5)
+        self.assertEqual(len(q), 1)
+        self.assertTrue(q.remove(5))
+        q.enqueue(6)
+        self.assertEqual(list(q), [6])
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
