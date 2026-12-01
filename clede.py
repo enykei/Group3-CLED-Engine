@@ -174,6 +174,59 @@ class VehicleList:
             self.head = n.next
         return True
 
+class Queue:
+    # FIFO queue of pending requests
+
+    def __init__(self):
+        self.head = self.tail = None
+        self.size = 0
+
+    def __len__(self):
+        return self.size
+
+    def __iter__(self):
+        n = self.head
+        while n:
+            yield n.v
+            n = n.next
+
+    def enqueue(self, x):
+        n = _LN(x)
+        if self.tail:
+            self.tail.next = n
+        else:
+            self.head = n
+        self.tail = n
+        self.size += 1
+
+    def dequeue(self):
+        n = self.head
+        if not n:
+            return None
+        self.head = n.next
+        if not self.head:
+            self.tail = None
+        self.size -= 1
+        return n.v
+
+    def peek(self):
+        return self.head.v if self.head else None
+
+    def remove(self, x):     # cancellation 
+        prev, n = None, self.head
+        while n and n.v != x:
+            prev, n = n, n.next
+        if not n:
+            return False
+        if prev:
+            prev.next = n.next
+        else:
+            self.head = n.next
+        if n is self.tail:
+            self.tail = prev
+        self.size -= 1
+        return True
+
 class Heap:
 
     def __init__(self, key=lambda x: x):
