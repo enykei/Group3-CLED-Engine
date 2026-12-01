@@ -1,6 +1,6 @@
 import random
 import unittest
-from clede import BST, Heap, Vehicle, VehicleList, Queue
+from clede import  BST, VehicleList, Vehicle, Queue, Heap, Graph, AuditLog, Err
 
 MAP = ["ROAD A B 2", "ROAD B C 3", "ROAD A C 8",
        "ROAD C D 2", "ROAD B D 7"]   # reference map
@@ -130,6 +130,55 @@ class TestQueue(unittest.TestCase):
         self.assertTrue(q.remove(5))
         q.enqueue(6)
         self.assertEqual(list(q), [6])
+
+class TestGraph(unittest.TestCase):                       
+    def graph(self):
+        g = Graph()
+        for u, v, w in [("A","B",2), ("B","C",3), ("A","C",8), ("C","D",2), ("B","D",7)]:
+            g.add_road(u,v,w)
+        return g
+
+    def test_shortest_path(self):
+        g =self.graph()
+        self.assertEqual(g.route("A","D"), (7,["A", "B", "C", "D"]))
+        self.assertEqual(g.route("D","A"), (7,["D", "C", "B", "A"]))
+        self.assertEqual(g.route("B","B"), (0,["B"]))
+
+    def test_errors_and_unreachable(self):
+        g=self.graph()
+        with self.assertRaises(Err):
+            g.add_road("A","X",-1)
+        with self.assertRaises(Err):
+            g.add_road("A","B",5)                        
+        with self.assertRaises(Err):
+            g.route("A","Z")                              
+        g.add_road("X","Y",1)
+        self.assertIsNone(g.route("A", "Y"))             
+
+    def test_closures(self):
+        g = self.graph()
+        g.set_closed("B","C",True)
+        self.assertEqual(g.route("A","D"), (9, ["A","B","D"]))      
+        g.set_closed("B","D",True)
+        self.assertEqual(g.route("A","D"), (10, ["A","C","D"]))
+        g.set_closed("C","D",True)
+        self.assertIsNone(g.route("A","D"))                          
+        g.set_closed("C","D",False)
+        self.assertEqual(g.route("A","D"), (10, ["A","C","D"]))
+        with self.assertRaises(Err):
+            g.set_closed("C", "D", False)                  #edge case checkings
+        with self.assertRaises(Err):
+            g.set_closed("A", "D", True)                   
+
+    def test_commands(self):
+        e, _ = mk()
+        self.assertIn("A-B-C-D, cost 7", e.run("ROUTE A D"))
+        e.run("CLOSE B C")
+        self.assertIn("A-B-D,cost 9",e.run("ROUTE A D"))
+        e.run("ROAD X Y 1")
+        self.assertIn("unreachable",e.run("ROUTE A Y"))
+        self.assertIn("ERROR",e.run("ROAD A B abc"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
