@@ -279,3 +279,82 @@ class Heap:
                 return
             a[i], a[m] = a[m], a[i]
             i = m
+
+class Graph: #unidrected graph
+
+    def __init__(self):
+        self.adj,self.closed={}, set()
+
+    @staticmethod
+    def _e(u,v):
+        return (min(u,v), max(u,v))
+
+    def add_road(self, u,v,w):
+        if not isinstance(w,int) or w<0:
+            raise Err("road weight should be a positive integer")
+        if u==v:
+            raise Err("a road must join two different vertices")
+        if any(n == v for n, _ in self.adj.get(u, [])):
+            raise Err("duplicate road %s-%s" % (u, v))
+        self.adj.setdefault(u,[]).append((v,w))
+        self.adj.setdefault(v,[]).append((u,w))
+
+    def set_closed(self,u,v,closed):
+        if not any(n==v for n, _ in self.adj.get(u,[])):
+            raise Err("no road %s-%s" % (u,v))
+        if (self._e(u,v) in self.closed)==closed:
+            raise Err("road %s-%s is already %s" % (u,v,"closed" if closed else "open"))
+        (self.closed.add if closed else self.closed.remove)(self._e(u,v))
+
+    def route(self,s,t): #Dijkstra it returns the cost and the path, if reachable.
+        for x in (s,t):
+            if x not in self.adj:
+                raise Err("unknown vertex %s" % x)
+        dist, prev,done,h = {s:0},{},set(), Heap()
+        h.push((0,s))
+        while len(h):
+            d,u =h.pop()
+            if u in done:
+                continue
+            done.add(u)
+            if u== t:
+                break
+            for v,w in self.adj[u]:
+                if self._e(u, v) in self.closed:
+                    continue
+                if d+w<dist.get(v, float("inf")):
+                    dist[v],prev[v] = d + w, u
+                    h.push((d+w, v))
+        if t not in done:
+            return None
+        p=[t]
+        while p[-1] != s:
+            p.append(prev[p[-1]])
+        return dist[t],p[::-1]
+
+
+class _DN:
+    def __init__(self, ev, text):
+        self.ev,self.text,self.prev,self.next = ev, text, None, None
+
+
+class AuditLog: #inserting doubly linked list.
+
+    def __init__(self):
+        self.head=self.tail=None
+
+    def append(self,ev,text):
+        n = _DN(ev,text)
+        n.prev=self.tail
+        if self.tail:
+            self.tail.next = n
+        else:
+            self.head=n
+        self.tail=n
+
+    def __iter__(self):
+        n=self.head
+        while n:
+            yield n
+            n=n.next
+
