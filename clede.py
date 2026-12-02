@@ -358,3 +358,96 @@ class AuditLog: #inserting doubly linked list.
             yield n
             n=n.next
 
+class Engine:
+    def __init__(self):
+        self.g,self.pk,self.vs = Graph(), BST(), VehicleList()
+        self.rq=Queue()
+        self.em=Heap(lambda r: (-r.urg, r.seq))
+        self.reqs={}                      
+        self.log,self.ev,self.seq=AuditLog(),0, 0
+
+
+    def run(self,line):
+        line=line.strip()
+        if not line or line.startswith("#"):
+            return ""
+        self.ev+= 1
+        t = line.split()
+        try:
+            f=getattr(self, "c_" + t[0].lower(), None) if t[0].isalpha() else None
+            if not f:
+                raise Err("unknown command '%s'" % t[0])
+            if len(t) - 1 != f.__code__.co_argcount - 1:
+                raise Err("usage: " + f.__doc__)
+            out=f(*t[1:])
+            self.log.append(self.ev, "OK  %s -> %s" % (line, out.split("\n")[0]))
+        except Err as e:
+            out="ERROR: %s" % e
+            self.log.append(self.ev, "ERR %s -> %s" % (line, e))
+        except Exception as e:                       
+            out="ERROR: internal error (%s)" % e
+            self.log.append(self.ev, "ERR %s -> internal error" % line)
+        return "[%d] %s" % (self.ev, out)
+
+    @staticmethod
+    def _int(x,what):
+        try:
+            return int(x)
+        except ValueError:
+            raise Err("%s must be an integer, got '%s'" % (what, x))
+
+    def _vertex(self,x):
+        if x not in self.g.adj:
+            raise Err("unknown vertex %s" % x)
+        
+    # below are setup commands
+    def c_road(self, a,b,w):
+       """ROAD vertexA vertexB travelTime"""
+       self.g.add_road(a,b,self._int(w,"travel time"))
+       return "road %s-%s added (%s)" % (a,b,w)
+    
+    
+    # map / routing
+    def c_route(self, a, b):
+        """ROUTE fromVertex toVertex"""
+        x = self.g.route(a, b)
+        return "unreachable: no route %s to %s" % (a, b) if not x else \
+            "route %s, cost %d" % ("-".join(x[1]), x[0])
+    
+    def c_close(self,a,b):
+        """CLOSE vertexA vertexB """
+        self.g.set_closed(a,b,True)
+        return "road %s-%s closed"%(a, b)
+    
+    def c_open(self,a,b):
+        """OPEN vertexA vertexB """
+        self.g.set_closed(a, b, False)
+        return "road %s-%s reopened" % (a, b)
+    
+    # ---- inspection
+    def c_log(self):
+        """LOG"""
+        return "\n".join(["audit log:"] + ["  [%d] %s" % (n.ev, n.text) for n in self.log])
+
+
+def main(argv):
+    e,interactive=Engine(), False
+    try:
+        src=open(argv[1]) if len(argv)>1 else sys.stdin
+        interactive=len(argv) < 2 and sys.stdin.isatty()
+    except OSError as x:
+        print("cannot open %s: %s"%(argv[1], x.strerror))
+        return 2
+    for line in src:
+        if line.strip().upper() in ("QUIT","EXIT"):
+            break
+        if not interactive and line.strip():
+            print("> "+line.strip())
+        out = e.run(line)
+        if out:
+            print(out)
+    return 0
+
+
+if __name__=="__main__":
+    sys.exit(main(sys.argv))
