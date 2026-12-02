@@ -1,10 +1,21 @@
 import random
 import unittest
-from clede import  BST, VehicleList, Vehicle, Queue, Heap, Graph, AuditLog, Err
+from clede import  Engine, BST, VehicleList, Vehicle, Queue, Heap, Graph, AuditLog, Err
 
 MAP = ["ROAD A B 2", "ROAD B C 3", "ROAD A C 8",
        "ROAD C D 2", "ROAD B D 7"]   # reference map
 
+def mk(*cmds): #engine with the referance map.
+    
+    e=Engine()
+    return e,[e.run(c) for c in list(MAP)+list(cmds)]
+
+
+def last(e, *cmds):
+    out = ""
+    for c in cmds:
+        out=e.run(c)
+    return out
 
 def balanced(n):
     if not n:
@@ -178,6 +189,25 @@ class TestGraph(unittest.TestCase):
         e.run("ROAD X Y 1")
         self.assertIn("unreachable",e.run("ROUTE A Y"))
         self.assertIn("ERROR",e.run("ROAD A B abc"))
+
+class TestAuditLog(unittest.TestCase):                    
+    def test_append_only(self):
+        a=AuditLog()
+        for i in range(1,4):
+            a.append(i,"e%d" % i)
+        self.assertEqual([(n.ev,n.text) for n in a],[(1,"e1"), (2,"e2"), (3, "e3")])
+        self.assertIs(a.tail.prev.prev,a.head)            
+        self.assertFalse(any(hasattr(a,m) for m in ("remove","delete","edit","pop")))
+
+    def test_engine_logs_everything(self):
+        e, _ = mk("VEHICLE V1 A RE","VEHICLE V1 A RE","BOGUS","DISPATCH")
+        entries=[(n.ev, n.text) for n in e.log]
+        self.assertEqual([x[0] for x in entries], list(range(1, 10)))    
+        self.assertTrue(entries[7][1].startswith("ERR"))                 #error message 
+        self.assertTrue(entries[6][1].startswith("ERR"))                 
+        before = list(entries)
+        e.run("LOG")
+        self.assertEqual(before,[(n.ev,n.text) for n in e.log][:9])    
 
 
 if __name__ == "__main__":
