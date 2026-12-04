@@ -405,7 +405,52 @@ class Engine:
        """ROAD vertexA vertexB travelTime"""
        self.g.add_road(a,b,self._int(w,"travel time"))
        return "road %s-%s added (%s)" % (a,b,w)
-    
+
+    def c_vehicle(self, id, loc, caps):
+        # VEHICLE id vertex R|E|RE
+        if self.vs.find(id):
+            raise Err("duplicate vehicle ID %s" % id)
+        self._vertex(loc)
+        if caps.upper() not in ("R", "E", "RE", "ER"):
+            raise Err("capabilities must be R, E or RE")
+        self.vs.insert(Vehicle(id, loc, "".join(c for c in "RE" if c in caps.upper())))
+        return "vehicle %s added at %s" % (id, loc)
+
+    def c_delvehicle(self, id):
+        # DELVEHICLE id
+        v = self.vs.find(id)
+        if not v:
+            raise Err("unknown vehicle %s" % id)
+        if v.busy:
+            raise Err("vehicle %s is busy" % id)
+        self.vs.delete(id)
+        return "vehicle %s deleted" % id
+
+    def c_package(self, id, dest):
+        # PACKAGE id destination
+        if self.pk.find(id) is not None:
+            raise Err("duplicate package ID %s" % id)
+        self._vertex(dest)
+        self.pk.insert(id, dest)
+        return "package %s added (dest %s)" % (id, dest)
+
+    def c_delpackage(self, id):
+        # DELPACKAGE id
+        if self.pk.find(id) is None:
+            raise Err("unknown package %s" % id)
+        for r in self.reqs.values():
+            if r.pkg == id and r.state in ("pending", "assigned"):
+                raise Err("package %s is used by %s request %s" % (id, r.state, r.id))
+        return "package %s deleted (%s case)" % (id, self.pk.delete(id))
+
+    def c_avl(self, mode):
+        # AVL ON|OFF   (only while the package index is empty)
+        if mode.upper() not in ("ON", "OFF"):
+            raise Err("usage: " + self.c_avl.__doc__)
+        if self.pk.root:
+            raise Err("AVL mode can only change while the package index is empty")
+        self.pk.avl = mode.upper() == "ON"
+        return "AVL balancing %s" % mode.upper()
     
     # map / routing
     def c_route(self, a, b):
@@ -425,8 +470,26 @@ class Engine:
         return "road %s-%s reopened" % (a, b)
     
     # ---- inspection
+    def c_vehicles(self):
+        # VEHICLES
+        L = ["vehicles: %d" % sum(1 for _ in self.vs)]
+        for v in self.vs:
+            L.append("  %s at %s caps=%s %s" % (v.id, v.loc, v.caps,
+                                                "busy(%s)" % v.task if v.busy else "available"))
+        return "\n".join(L)
+
+    def c_packages(self):
+        # PACKAGES
+        items = self.pk.inorder()
+        return "\n".join(["packages: %d" % len(items)] + ["  %s -> %s" % kv for kv in items])
+
+    def c_tree(self):
+        # TREE
+        return "package tree (AVL %s): %s\nrotations so far: %s" % (
+            "on" if self.pk.avl else "off", self.pk.show(), ", ".join(self.pk.rot) or "none")
+
     def c_log(self):
-        """LOG"""
+        # LOG
         return "\n".join(["audit log:"] + ["  [%d] %s" % (n.ev, n.text) for n in self.log])
 
 
