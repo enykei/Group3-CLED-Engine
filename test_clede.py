@@ -82,6 +82,14 @@ class TestAVL(unittest.TestCase):
         left = sorted(keys[200:])
         self.assertEqual([k for k, _ in t.inorder()], left)
 
+    def test_command_level(self):
+        e = Engine()
+        e.run("ROAD A B 1")
+        self.assertIn("ON", e.run("AVL ON"))
+        for p in ["P1", "P2", "P3"]:
+            e.run("PACKAGE %s A" % p)
+        self.assertIn("(P1 P2 P3)", e.run("TREE"))
+        self.assertIn("ERROR", e.run("AVL OFF"))
 
 class TestHeap(unittest.TestCase):
     def test_priority_and_ties(self):
@@ -185,7 +193,7 @@ class TestGraph(unittest.TestCase):
         e, _ = mk()
         self.assertIn("A-B-C-D, cost 7", e.run("ROUTE A D"))
         e.run("CLOSE B C")
-        self.assertIn("A-B-D,cost 9",e.run("ROUTE A D"))
+        self.assertIn("A-B-D, cost 9", e.run("ROUTE A D"))
         e.run("ROAD X Y 1")
         self.assertIn("unreachable",e.run("ROUTE A Y"))
         self.assertIn("ERROR",e.run("ROAD A B abc"))
