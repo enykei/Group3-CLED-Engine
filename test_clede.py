@@ -314,5 +314,61 @@ class TestDispatcher(unittest.TestCase):
         self.assertIn("route A-C-D, cost 10", e.run("DISPATCH"))
 
 
+class TestValidation(unittest.TestCase):
+    def test_duplicates(self):
+        e, _ = mk("VEHICLE V1 A RE", "PACKAGE P1 B", "ROUTINE R1 P1")
+        for cmd in ["VEHICLE V1 B R", "PACKAGE P1 C", "ROUTINE R1 P1", "EMERGENCY R1 B 3",
+                    "ROAD A B 9"]:
+            self.assertIn("ERROR", e.run(cmd), cmd)
+
+    def test_illegal_transitions(self):
+        e, _ = mk("VEHICLE V1 A RE", "PACKAGE P1 B",
+                  "ROUTINE R1 P1", "EMERGENCY E1 D 2")
+        self.assertIn("ERROR", e.run("COMPLETE R1"))
+        e.run("DISPATCH")
+        self.assertIn("ERROR", e.run("CANCEL E1"))
+        e.run("COMPLETE E1")
+        self.assertIn("ERROR", e.run("COMPLETE E1"))
+        self.assertIn("ERROR", e.run("CANCEL E1"))
+        e.run("CANCEL R1")
+        self.assertIn("ERROR", e.run("CANCEL R1"))
+        self.assertIn("ERROR", e.run("COMPLETE R1"))
+
+    def test_malformed_input(self):
+        e, _ = mk("VEHICLE V1 A RE")
+        for cmd in ["", "FOO", "ROAD A", "ROAD A B x", "VEHICLE V2 A Q", "VEHICLE V2 ZZ R",
+                    "EMERGENCY E1 B 9", "EMERGENCY E1 B abc", "EMERGENCY E1 NOWHERE 3",
+                    "ROUTINE R1 NOPE", "COMPLETE NOPE", "CANCEL NOPE", "DELVEHICLE NOPE",
+                    "DELPACKAGE NOPE", "PACKAGE P1 NOWHERE", "ROUTE A NOWHERE", "DISPATCH extra",
+                    "12345", "!!!"]:
+            out = e.run(cmd)
+            if cmd:
+                self.assertIn("ERROR", out, cmd)
+            else:
+                self.assertEqual(out, "")
+
+    def test_package_delete_protection(self):
+        e, _ = mk("VEHICLE V1 A RE", "PACKAGE P1 B", "ROUTINE R1 P1")
+        self.assertIn("ERROR", e.run("DELPACKAGE P1"))
+        e.run("DISPATCH")
+        self.assertIn("ERROR", e.run("DELPACKAGE P1"))
+        e.run("COMPLETE R1")
+        self.assertIn("deleted", e.run("DELPACKAGE P1"))
+        e.run("PACKAGE P2 B")
+        e.run("ROUTINE R2 P2")
+        e.run("CANCEL R2")
+        self.assertIn("deleted", e.run("DELPACKAGE P2"))
+
+    def test_determinism(self):
+        script = MAP + ["VEHICLE V2 A RE", "VEHICLE V1 A RE", "PACKAGE P1 D", "ROUTINE R1 P1",
+                        "EMERGENCY E1 C 4", "DISPATCH", "DISPATCH", "COMPLETE E1", "DISPATCH",
+                        "REQUESTS", "VEHICLES", "LOG"]
+
+        def go():
+            e = Engine()
+            return [e.run(c) for c in script]
+        self.assertEqual(go(), go())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
