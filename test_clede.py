@@ -227,5 +227,92 @@ class TestAuditLog(unittest.TestCase):
         self.assertEqual(before, [(n.ev, n.text) for n in e.log][:9])
 
 
+class TestDispatcher(unittest.TestCase):
+    def test_reference_scenario(self):
+        e, _ = mk("VEHICLE V1 A RE", "PACKAGE P1 C",
+                  "ROUTINE R1 P1", "EMERGENCY E1 D 5")
+        self.assertIn("assigned E1 to V1, route A-B-C-D, cost 7",
+                      e.run("DISPATCH"))
+        self.assertIn("busy(E1)", e.run("VEHICLES"))
+        self.assertIn("V1 now available at D", e.run("COMPLETE E1"))
+        self.assertIn("V1 at D caps=RE available", e.run("VEHICLES"))
+        self.assertIn("R1 routine pending", e.run("REQUESTS"))
+        self.assertIn("assigned R1 to V1, route D-C, cost 2",
+                      e.run("DISPATCH"))
+
+    def test_emergency_beats_routine_and_orders(self):
+        e, _ = mk("VEHICLE V1 A RE", "PACKAGE P1 B", "ROUTINE R1 P1",
+                  "EMERGENCY E1 C 3", "EMERGENCY E2 B 5", "EMERGENCY E3 D 5")
+        self.assertIn("assigned E2", e.run("DISPATCH"))
+        e.run("COMPLETE E2")
+        self.assertIn("assigned E3", e.run("DISPATCH"))
+        e.run("COMPLETE E3")
+        self.assertIn("assigned E1", e.run("DISPATCH"))
+        e.run("COMPLETE E1")
+        self.assertIn("assigned R1", e.run("DISPATCH"))
+        self.assertIn("no assignment possible", e.run("DISPATCH"))
+
+    def test_routine_is_fifo(self):
+        e, _ = mk("VEHICLE V1 A R", "PACKAGE P1 B", "PACKAGE P2 C",
+                  "ROUTINE R2 P2", "ROUTINE R1 P1")
+        self.assertIn("assigned R2", e.run("DISPATCH"))
+
+    def test_vehicle_tie_broken_by_id(self):
+        e, _ = mk("VEHICLE V2 A RE", "VEHICLE V1 A RE", "EMERGENCY E1 D 2")
+        self.assertIn("assigned E1 to V1", e.run("DISPATCH"))
+        self.assertIn("V2 at A caps=RE available", e.run("VEHICLES"))
+
+    def test_shortest_route_vehicle_chosen(self):
+        e, _ = mk("VEHICLE V1 A RE", "VEHICLE V2 C RE", "EMERGENCY E1 D 1")
+        self.assertIn("assigned E1 to V2, route C-D, cost 2",
+                      e.run("DISPATCH"))
+
+    def test_bypass_unserviceable_keeps_order(self):
+        e, _ = mk("ROAD X Y 1", "VEHICLE V1 A R", "VEHICLE V2 A E",
+                  "PACKAGE P1 B", "PACKAGE P2 Y", "ROUTINE R1 P2", "ROUTINE R2 P1",
+                  "EMERGENCY E1 Y 5", "EMERGENCY E2 B 4", "EMERGENCY E3 B 4")
+        self.assertIn("assigned E2 to V2", e.run("DISPATCH"))
+        self.assertIn("assigned R2 to V1", e.run("DISPATCH"))
+        self.assertEqual(e.em.peek().id, "E1")
+        self.assertEqual(e.rq.peek().id, "R1")
+        self.assertIn("no assignment possible", e.run("DISPATCH"))
+        out = e.run("REQUESTS")
+        self.assertIn("E1 emergency pending", out)
+        self.assertIn("E3 emergency pending", out)
+
+    def test_capability_and_busy(self):
+        e, _ = mk("VEHICLE V1 A R", "EMERGENCY E1 B 5",
+                  "PACKAGE P1 B", "ROUTINE R1 P1")
+        self.assertIn("assigned R1", e.run("DISPATCH"))
+        self.assertIn("no assignment possible", e.run("DISPATCH"))
+        self.assertIn("ERROR", e.run("DELVEHICLE V1"))
+
+    def test_cancel(self):
+        e, _ = mk("VEHICLE V1 A RE", "PACKAGE P1 B", "ROUTINE R1 P1", "ROUTINE R2 P1",
+                  "EMERGENCY E1 B 5", "EMERGENCY E2 C 1")
+        self.assertIn("cancelled E1", e.run("CANCEL E1"))
+        self.assertIn("cancelled R1", e.run("CANCEL R1"))
+        self.assertIn("assigned E2", e.run("DISPATCH"))
+        e.run("COMPLETE E2")
+        self.assertIn("assigned R2", e.run("DISPATCH"))
+        self.assertEqual(len(e.em) + len(e.rq), 0)
+
+    def test_empty_dispatch(self):
+        e, _ = mk()
+        self.assertIn("no assignment possible", e.run("DISPATCH"))
+
+    def test_unreachable_for_all_vehicles(self):
+        e, _ = mk("ROAD X Y 1", "VEHICLE V1 A RE", "EMERGENCY E1 Y 3")
+        self.assertIn("no assignment possible", e.run("DISPATCH"))
+        self.assertIn("E1 emergency pending", e.run("REQUESTS"))
+
+    def test_closure_affects_dispatch(self):
+        e, _ = mk("VEHICLE V1 A RE", "CLOSE B C", "CLOSE B D",
+                  "CLOSE A C", "EMERGENCY E1 D 3")
+        self.assertIn("no assignment possible", e.run("DISPATCH"))
+        e.run("OPEN A C")
+        self.assertIn("route A-C-D, cost 10", e.run("DISPATCH"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
