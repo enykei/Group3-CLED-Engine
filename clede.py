@@ -544,6 +544,26 @@ class Engine:
         self.vs.update(v.id, busy=True, task=r.id)
         return "assigned %s to %s, route %s, cost %d" % (r.id, v.id, "-".join(path), cost)
 
+    def c_complete(self, id):
+        """COMPLETE requestID"""
+        r = self._req(id)
+        if r.state != "assigned":
+            raise Err("illegal transition: %s is %s, not assigned" %
+                      (id, r.state))
+        self.vs.update(r.veh, busy=False, loc=r.dest, task=None)
+        r.state = "completed"
+        return "completed %s; vehicle %s now available at %s" % (id, r.veh, r.dest)
+
+    def c_cancel(self, id):
+        """CANCEL requestID"""
+        r = self._req(id)
+        if r.state != "pending":
+            raise Err(
+                "illegal transition: %s is %s, only pending can be cancelled" % (id, r.state))
+        (self.rq if r.kind == "routine" else self.em).remove(r)
+        r.state = "cancelled"
+        return "cancelled %s" % id
+
     # map / routing
     def c_route(self, a, b):
         """ROUTE fromVertex toVertex"""
@@ -562,6 +582,19 @@ class Engine:
         return "road %s-%s reopened" % (a, b)
 
     # ---- inspection
+    def c_requests(self):
+        """REQUESTS"""
+        L = ["requests: %d" % len(self.reqs)]
+        for r in self.reqs.values():
+            s = "%s %s %s dest=%s seq=%d" % (
+                r.id, r.kind, r.state, r.dest, r.seq)
+            s += " pkg=" + r.pkg if r.pkg else " urgency=%d" % r.urg
+            if r.veh:
+                s += " vehicle=%s route=%s cost=%d" % (
+                    r.veh, "-".join(r.route[1]), r.route[0])
+            L.append("  " + s)
+        return "\n".join(L)
+
     def c_vehicles(self):
         # VEHICLES
         L = ["vehicles: %d" % sum(1 for _ in self.vs)]
