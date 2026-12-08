@@ -504,6 +504,46 @@ class Engine:
         self.em.push(r)
         return "emergency request %s queued (dest %s, urgency %d)" % (id, dest, u)
 
+    def _best(self, r, cap, avail):
+        """Cheapest eligible available vehicle for r (ties: smaller vehicle ID)."""
+        c = []
+        for v in avail:
+            if cap in v.caps:
+                x = self.g.route(v.loc, r.dest)
+                if x:
+                    c.append((x[0], v.id, v, x[1]))
+        if not c:
+            return None
+        b = min(c, key=lambda t: (t[0], t[1]))
+        return b[0], b[2], b[3]
+
+    def c_dispatch(self):
+        """DISPATCH"""
+        avail = [v for v in self.vs if not v.busy]
+        pick, skipped = None, []
+        while len(self.em) and not pick:               # emergencies first (heap order)
+            r = self.em.pop()
+            b = self._best(r, "E", avail)
+            if b:
+                pick = (r, b)
+            else:
+                skipped.append(r)
+        for r in skipped:                              # bypassed ones keep their place
+            self.em.push(r)
+        if not pick:
+            for r in self.rq:                          # routine FIFO order
+                b = self._best(r, "R", avail)
+                if b:
+                    pick = (r, b)
+                    self.rq.remove(r)
+                    break
+        if not pick:
+            return "no assignment possible"
+        r, (cost, v, path) = pick
+        r.state, r.veh, r.route = "assigned", v.id, (cost, path)
+        self.vs.update(v.id, busy=True, task=r.id)
+        return "assigned %s to %s, route %s, cost %d" % (r.id, v.id, "-".join(path), cost)
+
     # map / routing
     def c_route(self, a, b):
         """ROUTE fromVertex toVertex"""
