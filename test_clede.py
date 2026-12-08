@@ -1,21 +1,23 @@
 import random
 import unittest
-from clede import  Engine, BST, VehicleList, Vehicle, Queue, Heap, Graph, AuditLog, Err
+from clede import Engine, BST, VehicleList, Vehicle, Queue, Heap, Graph, AuditLog, Err
 
 MAP = ["ROAD A B 2", "ROAD B C 3", "ROAD A C 8",
        "ROAD C D 2", "ROAD B D 7"]   # reference map
 
-def mk(*cmds): #engine with the referance map.
-    
-    e=Engine()
-    return e,[e.run(c) for c in list(MAP)+list(cmds)]
+
+def mk(*cmds):  # engine with the referance map.
+
+    e = Engine()
+    return e, [e.run(c) for c in list(MAP)+list(cmds)]
 
 
 def last(e, *cmds):
     out = ""
     for c in cmds:
-        out=e.run(c)
+        out = e.run(c)
     return out
+
 
 def balanced(n):
     if not n:
@@ -91,6 +93,7 @@ class TestAVL(unittest.TestCase):
         self.assertIn("(P1 P2 P3)", e.run("TREE"))
         self.assertIn("ERROR", e.run("AVL OFF"))
 
+
 class TestHeap(unittest.TestCase):
     def test_priority_and_ties(self):
         h = Heap(lambda r: (-r[0], r[1]))
@@ -113,7 +116,8 @@ class TestHeap(unittest.TestCase):
         out = [h.pop() for _ in range(len(h))]
         self.assertEqual(out, [v for v in range(100) if v % 3])
 
-class TestVehicleList(unittest.TestCase): 
+
+class TestVehicleList(unittest.TestCase):
     def test_ops(self):
         L = VehicleList()
         for i in ("V1", "V2", "V3"):
@@ -130,6 +134,7 @@ class TestVehicleList(unittest.TestCase):
         self.assertEqual([v.id for v in L], ["V2"])
         self.assertTrue(L.delete("V2"))
         self.assertEqual(list(L), [])
+
 
 class TestQueue(unittest.TestCase):
     def test_fifo_and_empty(self):
@@ -150,44 +155,45 @@ class TestQueue(unittest.TestCase):
         q.enqueue(6)
         self.assertEqual(list(q), [6])
 
-class TestGraph(unittest.TestCase):                       
+
+class TestGraph(unittest.TestCase):
     def graph(self):
         g = Graph()
-        for u, v, w in [("A","B",2), ("B","C",3), ("A","C",8), ("C","D",2), ("B","D",7)]:
-            g.add_road(u,v,w)
+        for u, v, w in [("A", "B", 2), ("B", "C", 3), ("A", "C", 8), ("C", "D", 2), ("B", "D", 7)]:
+            g.add_road(u, v, w)
         return g
 
     def test_shortest_path(self):
-        g =self.graph()
-        self.assertEqual(g.route("A","D"), (7,["A", "B", "C", "D"]))
-        self.assertEqual(g.route("D","A"), (7,["D", "C", "B", "A"]))
-        self.assertEqual(g.route("B","B"), (0,["B"]))
+        g = self.graph()
+        self.assertEqual(g.route("A", "D"), (7, ["A", "B", "C", "D"]))
+        self.assertEqual(g.route("D", "A"), (7, ["D", "C", "B", "A"]))
+        self.assertEqual(g.route("B", "B"), (0, ["B"]))
 
     def test_errors_and_unreachable(self):
-        g=self.graph()
+        g = self.graph()
         with self.assertRaises(Err):
-            g.add_road("A","X",-1)
+            g.add_road("A", "X", -1)
         with self.assertRaises(Err):
-            g.add_road("A","B",5)                        
+            g.add_road("A", "B", 5)
         with self.assertRaises(Err):
-            g.route("A","Z")                              
-        g.add_road("X","Y",1)
-        self.assertIsNone(g.route("A", "Y"))             
+            g.route("A", "Z")
+        g.add_road("X", "Y", 1)
+        self.assertIsNone(g.route("A", "Y"))
 
     def test_closures(self):
         g = self.graph()
-        g.set_closed("B","C",True)
-        self.assertEqual(g.route("A","D"), (9, ["A","B","D"]))      
-        g.set_closed("B","D",True)
-        self.assertEqual(g.route("A","D"), (10, ["A","C","D"]))
-        g.set_closed("C","D",True)
-        self.assertIsNone(g.route("A","D"))                          
-        g.set_closed("C","D",False)
-        self.assertEqual(g.route("A","D"), (10, ["A","C","D"]))
+        g.set_closed("B", "C", True)
+        self.assertEqual(g.route("A", "D"), (9, ["A", "B", "D"]))
+        g.set_closed("B", "D", True)
+        self.assertEqual(g.route("A", "D"), (10, ["A", "C", "D"]))
+        g.set_closed("C", "D", True)
+        self.assertIsNone(g.route("A", "D"))
+        g.set_closed("C", "D", False)
+        self.assertEqual(g.route("A", "D"), (10, ["A", "C", "D"]))
         with self.assertRaises(Err):
-            g.set_closed("C", "D", False)                  #edge case checkings
+            g.set_closed("C", "D", False)  # edge case checkings
         with self.assertRaises(Err):
-            g.set_closed("A", "D", True)                   
+            g.set_closed("A", "D", True)
 
     def test_commands(self):
         e, _ = mk()
@@ -195,27 +201,30 @@ class TestGraph(unittest.TestCase):
         e.run("CLOSE B C")
         self.assertIn("A-B-D, cost 9", e.run("ROUTE A D"))
         e.run("ROAD X Y 1")
-        self.assertIn("unreachable",e.run("ROUTE A Y"))
-        self.assertIn("ERROR",e.run("ROAD A B abc"))
+        self.assertIn("unreachable", e.run("ROUTE A Y"))
+        self.assertIn("ERROR", e.run("ROAD A B abc"))
 
-class TestAuditLog(unittest.TestCase):                    
+
+class TestAuditLog(unittest.TestCase):
     def test_append_only(self):
-        a=AuditLog()
-        for i in range(1,4):
-            a.append(i,"e%d" % i)
-        self.assertEqual([(n.ev,n.text) for n in a],[(1,"e1"), (2,"e2"), (3, "e3")])
-        self.assertIs(a.tail.prev.prev,a.head)            
-        self.assertFalse(any(hasattr(a,m) for m in ("remove","delete","edit","pop")))
+        a = AuditLog()
+        for i in range(1, 4):
+            a.append(i, "e%d" % i)
+        self.assertEqual([(n.ev, n.text)
+                         for n in a], [(1, "e1"), (2, "e2"), (3, "e3")])
+        self.assertIs(a.tail.prev.prev, a.head)
+        self.assertFalse(any(hasattr(a, m)
+                         for m in ("remove", "delete", "edit", "pop")))
 
     def test_engine_logs_everything(self):
-        e, _ = mk("VEHICLE V1 A RE","VEHICLE V1 A RE","BOGUS","DISPATCH")
-        entries=[(n.ev, n.text) for n in e.log]
-        self.assertEqual([x[0] for x in entries], list(range(1, 10)))    
-        self.assertTrue(entries[7][1].startswith("ERR"))                 #error message 
-        self.assertTrue(entries[6][1].startswith("ERR"))                 
+        e, _ = mk("VEHICLE V1 A RE", "VEHICLE V1 A RE", "BOGUS", "DISPATCH")
+        entries = [(n.ev, n.text) for n in e.log]
+        self.assertEqual([x[0] for x in entries], list(range(1, 10)))
+        self.assertTrue(entries[7][1].startswith("ERR"))  # error message
+        self.assertTrue(entries[6][1].startswith("ERR"))
         before = list(entries)
         e.run("LOG")
-        self.assertEqual(before,[(n.ev,n.text) for n in e.log][:9])    
+        self.assertEqual(before, [(n.ev, n.text) for n in e.log][:9])
 
 
 if __name__ == "__main__":
