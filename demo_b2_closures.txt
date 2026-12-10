@@ -1,0 +1,18 @@
+# Bonus B-2: dynamic road closures (map: A-B 2, B-C 3, A-C 8, C-D 2, B-D 7)
+ROAD A B 2
+ROAD B C 3
+ROAD A C 8
+ROAD C D 2
+ROAD B D 7
+ROUTE A D
+CLOSE B C
+ROUTE A D
+CLOSE B D
+ROUTE A D
+CLOSE C D
+ROUTE A D
+OPEN C D
+ROUTE A D
+CLOSE C D
+OPEN B C
+ROUTE A D
