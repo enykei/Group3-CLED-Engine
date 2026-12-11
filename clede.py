@@ -295,7 +295,7 @@ class Graph:  # unidrected graph
 
     def add_road(self, u, v, w):
         if not isinstance(w, int) or w < 0:
-            raise Err("road weight should be a positive integer")
+            raise Err("road weight should be a non-negative integer")
         if u == v:
             raise Err("a road must join two different vertices")
         if any(n == v for n, _ in self.adj.get(u, [])):
@@ -344,7 +344,7 @@ class _DN:
         self.ev, self.text, self.prev, self.next = ev, text, None, None
 
 
-class AuditLog:  # inserting doubly linked list.
+class AuditLog:  # appending doubly linked list.
 
     def __init__(self):
         self.head = self.tail = None
