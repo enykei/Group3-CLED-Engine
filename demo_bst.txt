@@ -1,4 +1,4 @@
-# FR-2.1 demo: plain BST (AVL off). Deleting from an empty tree, then leaf / one-child / two-child.
+#plain BST (AVL off). Deleting from an empty tree, then leaf / one-child / two-child.
 ROAD A B 1
 DELPACKAGE P9
 PACKAGE P4 A
